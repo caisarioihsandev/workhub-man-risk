@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import prog, metachips, postbtn with context %}
+{% block page_title %}Pekerjaan{% endblock %}
+{% block page_sub %}{{ lst|length }} dari {{ rows|length }} pekerjaan{% endblock %}
+{% block actions %}<a class="btn-like secondary" href="{{ url_for('work.export') }}">Ekspor CSV</a>{% if can('edit') %}<a class="btn-like primary" href="{{ url_for('work.form') }}">+ Pekerjaan</a>{% endif %}{% endblock %}
+{% macro qs() %}{{ url_for('work.index', **dict(f, **kwargs)) }}{% endmacro %}
+{% block content %}
+<div class="work-bar">
+  <div class="summary">{% for k, l, c, n in chips %}<a class="sum {{ c }} {{ 'active' if f.st == k }}" href="{{ qs(st=k) }}">{{ l }}<b>{{ n }}</b></a>{% endfor %}</div>
+  <div class="vswitch" role="tablist">
+    {% for k, l, ic in [('tabel','Tabel','tasks'),('kanban','Kanban','board'),('kalender','Kalender','cal'),('beban','Beban kerja','users')] %}
+    <a class="{{ 'active' if f.view == k }}" href="{{ qs(view=k) }}">{{ icon(ic) }}<span>{{ l }}</span></a>{% endfor %}
+  </div>
+</div>
+<div class="panel flush">
+  <form class="toolbar" method="get">
+    <input type="hidden" name="view" value="{{ f.view }}"><input type="hidden" name="st" value="{{ f.st }}"><input type="hidden" name="ym" value="{{ f.ym }}">
+    <input type="search" name="q" placeholder="Cari judul, catatan, atau ref. RADAR" value="{{ f.q }}">
+    <select name="cat" data-autosubmit><option value="">Semua kategori</option>{% for c in enums().kategori %}<option{{ ' selected' if f.cat == c }}>{{ c }}</option>{% endfor %}</select>
+    <select name="pic" data-autosubmit><option value="">Semua anggota</option>{% for m in members %}<option value="{{ m.username }}"{{ ' selected' if f.pic == m.username }}>{{ m.full_name }}</option>{% endfor %}</select>
+    <label class="check"><input type="checkbox" name="mine" value="1" data-autosubmit{{ ' checked' if f.mine }}> Pekerjaan saya</label>
+    <button class="secondary">Cari</button>
+  </form>
+
+  {% if f.view == 'kanban' %}
+  <div class="vbody">
+    <div class="kanban" data-kanban>
+      {% for c, items, total in kanban %}
+      <section class="kcol"><header><span class="dot {{ {'Belum Dimulai':'grey','Dalam Proses':'blue','Menunggu Review':'amber','Revisi':'red','Ditahan':'hold','Selesai':'green'}[c] }}"></span>{{ c }}<b>{{ total }}</b></header>
+        <div class="kdrop" data-drop="{{ c }}">
+          {% for r in items %}
+          {% set late = r.status not in ('Selesai','Ditahan') and r.deadline and r.deadline < today %}
+          <article class="kcard pri-{{ (r.priority or '')|lower }}" data-wid="{{ r.id }}" data-status="{{ r.status }}" data-edit="{{ 1 if r._edit else 0 }}" data-decide="{{ 1 if r._decide else 0 }}"{% if r._edit or r._decide %} draggable="true"{% endif %}>
+            <div class="kc-top"><span class="tag">{{ r.category }}</span>{{ r.priority|badge }}</div>
+            <a class="kc-title" href="{{ url_for('work.detail', wid=r.id) }}">{{ r.title }}</a>
+            {{ prog(r.progress, r.status == 'Selesai') }}
+            {% if r.status == 'Ditahan' %}<div class="hold-note" title="{{ r.hold_reason }}">Ditahan sejak {{ r.hold_since|fmtdate }}</div>{% endif %}
+            <div class="kc-foot">{{ r.pic|avatar }}<span class="kc-due{{ ' late' if late }}">{{ r.deadline|fmtdate if r.deadline else 'Tanpa tenggat' }}</span></div>
+            {% set mc = metachips(meta.get(r.id), r) %}{% if mc|trim %}<div class="kc-meta">{{ mc }}</div>{% endif %}
+          </article>
+          {% else %}<div class="kempty">Tidak ada</div>{% endfor %}
+          {% if total > items|length %}<div class="kempty">{{ total - items|length }} pekerjaan selesai lainnya ada di tampilan Tabel</div>{% endif %}
+        </div></section>
+      {% endfor %}
+    </div>
+    <p class="help kb-help">Seret kartu antar kolom untuk mengubah status (dengan mouse). Ke "Menunggu Review" berarti mengajukan ke atasan; ke "Ditahan" berarti menahan pekerjaan dengan alasan, dan hitungan terlambat berhenti sampai dilanjutkan. Klik judul kartu untuk membuka detail, subtugas, dan komentar.</p>
+  </div>
+
+  {% elif f.view == 'kalender' %}
+  <div class="vbody"><div class="cal">
+    <div class="cal-head"><a class="btn-like secondary" href="{{ qs(ym=cal.prev) }}" aria-label="Bulan sebelumnya">&lsaquo;</a><h3>{{ cal.label }}</h3><a class="btn-like secondary" href="{{ qs(ym=cal.next) }}" aria-label="Bulan berikutnya">&rsaquo;</a><a class="btn-sm plain" href="{{ qs(ym=today[:7]) }}">Bulan ini</a>
+      <span class="cal-leg"><i class="blue"></i>Dalam proses<i class="amber"></i>Review<i class="hold"></i>Ditahan<i class="green"></i>Selesai<i class="late"></i>Terlambat</span></div>
+    <div class="cal-grid">
+      {% for d in ['Sen','Sel','Rab','Kam','Jum','Sab','Min'] %}<div class="cdow">{{ d }}</div>{% endfor %}
+      {% for c in cal.cells %}
+        {% if not c %}<div class="cday out"></div>{% else %}{% set key, num, items = c %}
+        <div class="cday{{ ' today' if key == today }}"><span class="cnum">{{ num }}</span>
+          {% for r in items[:4] %}{% set late = r.status not in ('Selesai','Ditahan') and key < today %}
+          <a class="cev {{ 'late' if late else {'Belum Dimulai':'grey','Dalam Proses':'blue','Menunggu Review':'amber','Revisi':'red','Ditahan':'hold','Selesai':'green'}[r.status] }}" href="{{ url_for('work.detail', wid=r.id) }}" title="{{ r.title }} · {{ r.pic|uname }}">{{ r.title }}</a>{% endfor %}
+          {% if items|length > 4 %}<a class="cmore" href="{{ qs(view='tabel', q='') }}">+{{ items|length - 4 }} lainnya</a>{% endif %}
+        </div>{% endif %}
+      {% endfor %}
+    </div>
+    {% if cal.nodue %}<p class="help" style="margin-top:10px">{{ cal.nodue }} pekerjaan aktif belum punya tenggat sehingga tidak tampil di kalender.</p>{% endif %}
+  </div></div>
+
+  {% elif f.view == 'beban' %}
+  <div class="vbody"><div class="wl">
+    <p class="help" style="margin-bottom:12px">Dihitung dari pekerjaan yang dipegang atau diikuti tiap anggota. Rata-rata tim {{ '%.1f'|format(wl.avg) }} pekerjaan aktif per orang. Klik nama untuk melihat daftarnya.</p>
+    {% for s in wl.stats %}
+    <div class="wl-row {{ s.lvl }}">
+      <a class="wl-name" href="{{ url_for('work.index', pic=s.u.username, st='_open') }}">{{ s.u.username|avatar }}<small>{{ s.u.jabatan or (s.u.role|rolelabel) }}</small></a>
+      <div class="wl-bar"><div class="wl-track"><i class="late" style="width:{{ s.w.late }}%"></i><i class="soon" style="width:{{ s.w.soon }}%"></i><i class="rest" style="width:{{ s.w.rest }}%"></i></div>
+        <span class="wl-n">{{ s.aktif }} aktif{{ ' · beban tinggi' if s.lvl == 'over' else ' · tersedia' if s.lvl == 'free' }}</span></div>
+      <div class="wl-stats"><span class="r"><b>{{ s.late }}</b>terlambat</span><span class="a"><b>{{ s.soon }}</b>7 hari</span><span class="b"><b>{{ s.rev }}</b>review</span><span class="o"><b>{{ s.prio }}</b>prioritas</span><span class="g"><b>{{ s.done }}</b>selesai 30h</span></div>
+    </div>
+    {% else %}<div class="empty">Belum ada anggota tim.</div>{% endfor %}
+    <div class="wl-leg"><span><i class="late"></i>Terlambat</span><span><i class="soon"></i>Jatuh tempo 7 hari</span><span><i class="rest"></i>Aktif lainnya</span></div>
+  </div></div>
+
+  {% else %}
+  {% if lst %}
+  <div class="tbl-tools"><input type="search" class="tbl-q" data-filter-table="wtable" placeholder="Saring cepat di tabel ini..."></div>
+  <div class="table-wrap"><table id="wtable" data-sortable>
+    <thead><tr><th class="sortable" style="width:36%">Pekerjaan</th><th class="sortable">PIC</th><th class="sortable">Prioritas</th><th class="sortable" style="width:150px">Status</th><th class="sortable">Tenggat</th><th>Tautan</th><th></th></tr></thead>
+    <tbody>
+    {% for r in lst %}
+      <tr class="{{ 'done' if r.status == 'Selesai' }}">
+        <td><div class="cell-title"><a class="wlink" href="{{ url_for('work.detail', wid=r.id) }}">{{ r.title }}</a>{% if r.notes %}<small class="clamp" title="{{ r.notes }}">{{ r.notes }}</small>{% endif %}
+          <div class="meta"><span class="tag">{{ r.category }}</span>{% if r.radar_ref %}<span class="tag radar">RADAR {{ r.radar_ref }}</span>{% endif %}{{ metachips(meta.get(r.id), r) }}</div></div></td>
+        <td data-sv="{{ r.pic|uname }}">
+          {% if r.status == 'Menunggu Review' and r.pelaksana and r.pelaksana != r.pic %}<div class="holder">{{ r.pic|avatar }}<span class="hold-tag">{{ icon('review') }}Sedang direview</span><small>Pelaksana: {{ r.pelaksana|uname }}</small></div>
+          {% elif r.status == 'Ditahan' %}<div class="holder">{{ r.pic|avatar }}<span class="hold-tag hold" title="{{ r.hold_reason }}">Ditahan sejak {{ r.hold_since|fmtdate }}</span><small class="clamp">{{ r.hold_reason }}</small></div>
+          {% elif r.status == 'Revisi' and r.pelaksana %}<div class="holder">{{ r.pic|avatar }}<span class="hold-tag rev">Dikembalikan untuk revisi</span></div>
+          {% else %}{{ r.pic|avatar }}{% endif %}</td>
+        <td data-sv="{{ ['Rendah','Sedang','Tinggi','Kritis'].index(r.priority) if r.priority in ['Rendah','Sedang','Tinggi','Kritis'] else 0 }}">{{ r.priority|badge }}</td>
+        <td data-sv="{{ r.status }}">{{ r.status|badge }}{{ prog(r.progress, r.status == 'Selesai') }}</td>
+        <td data-sv="{{ r.deadline or '9999' }}">{{ r.deadline|deadline(r.status in ('Selesai','Ditahan')) }}{% if r.status == 'Ditahan' %}<small class="muted">dijeda</small>{% elif r.deadline_awal %}<small class="muted">awal {{ r.deadline_awal|fmtdate }}</small>{% endif %}</td>
+        <td>{{ r.drive_url|link('Buka') }}</td>
+        <td><div class="actions">
+          {% if r._decide %}<a class="btn-sm ok" href="{{ url_for('work.detail', wid=r.id) }}#review">{{ icon('review') }}Review</a>{% endif %}
+          {% if r._edit and r.status in ['Belum Dimulai','Dalam Proses','Revisi'] %}<a class="btn-sm plain" href="{{ url_for('work.submit', wid=r.id) }}">{{ icon('submit') }}Ajukan</a><a class="btn-sm plain" href="{{ url_for('work.detail', wid=r.id) }}#tahan">{{ icon('hist') }}Tahan</a>{% endif %}
+          {% if r._edit and r.status == 'Ditahan' %}<a class="btn-sm ok" href="{{ url_for('work.detail', wid=r.id) }}#lanjutkan">{{ icon('submit') }}Lanjutkan</a>{% endif %}
+          {% if can('edit') and (can('manage') or r._owner) %}<a class="btn-sm plain" href="{{ url_for('work.disposisi', wid=r.id) }}">{{ icon('mail') }}Disposisi</a>{% endif %}
+          {% if r._edit %}<a class="btn-sm icon" href="{{ url_for('work.form', wid=r.id) }}" title="Ubah" aria-label="Ubah">{{ icon('edit') }}</a>{% endif %}
+          {% if can('delete') %}{{ postbtn(url_for('work.delete', wid=r.id), 'Hapus', 'btn-sm icon danger', 'Hapus pekerjaan "' ~ r.title ~ '"?', ic='del') }}{% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="empty">Tidak ada pekerjaan sesuai filter.</div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

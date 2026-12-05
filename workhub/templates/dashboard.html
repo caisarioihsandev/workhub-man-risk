@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="greet">
+  <div class="greet-main">
+    <span class="greet-hi">Halo, {{ salam|lower }}</span>
+    <h2 class="greet-name">{{ user.full_name }}</h2>
+    <span class="greet-job">{{ user.jabatan or (user.role|rolelabel) }}</span>
+    <p class="greet-focus">{% if late %}Ada <b>{{ late|length }} pekerjaan</b> melewati tenggat. Yuk tuntaskan satu per satu hari ini.{% elif review %}<b>{{ review|length }} pekerjaan</b> menunggu review. Sedikit lagi menuju selesai.{% elif open_ %}Semua <b>{{ open_|length }} pekerjaan aktif</b> masih sesuai jadwal. Pertahankan ritmenya.{% else %}Belum ada pekerjaan aktif. Saat yang pas untuk merencanakan langkah berikutnya.{% endif %}</p>
+  </div>
+  <div class="greet-side"><span class="greet-date">{{ today()|fmtdate }}</span></div>
+  <svg class="greet-wave" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C200 20 420 120 620 70 S1000 20 1200 66 V120 H0Z" fill="rgba(42,172,226,.18)"/><path d="M0 95 C260 55 460 135 720 95 S1060 60 1200 92 V120 H0Z" fill="rgba(255,255,255,.06)"/></svg>
+</div>
+{% macro kpi(cls, ic, label, val, note, href) %}<a class="kpi kpi-go {{ cls }}" href="{{ href }}" title="Buka {{ label|lower }}"><span class="kpi-ic">{{ icon(ic) }}</span><small>{{ label }}</small><b>{{ val }}</b><em>{{ note }}</em></a>{% endmacro %}
+<div class="kpis">
+  {{ kpi('', 'work', 'Pekerjaan aktif', open_|length, 'dari ' ~ (open_|length + done_n) ~ ' total', url_for('work.index', st='_open')) }}
+  {{ kpi('red' if late else 'green', 'hist', 'Pekerjaan terlambat', late|length, soon|length ~ ' jatuh tempo 7 hari', url_for('work.index', st='_late')) }}
+  {{ kpi('amber' if review else '', 'review', 'Menunggu review', review|length, 'pekerjaan', url_for('work.index', st='Menunggu Review')) }}
+  {% if aoi.total %}{% set aoi_val %}{{ aoi.selesai }}<span class="kpi-of">/{{ aoi.total }}</span>{% endset %}
+  {{ kpi('green' if aoi.selesai == aoi.total else 'cyan', 'aoi', 'Tindak lanjut RMI yang telah dikerjakan', aoi_val, ((aoi.selesai / aoi.total * 100)|round|int) ~ '% selesai (penilaian ' ~ aoi.tahun ~ '), ' ~ aoi.jalan ~ ' sedang berjalan', url_for('records.aoi', yr=aoi.tahun)) }}
+  {% else %}{{ kpi('cyan', 'aoi', 'Tindak lanjut RMI yang telah dikerjakan', 0, 'Belum ada AOI', url_for('records.aoi')) }}{% endif %}
+</div>
+<div class="grid g2">
+  <section class="panel"><h2>Status pekerjaan</h2><div class="chart-box"><canvas id="chStatus"></canvas></div></section>
+  <section class="panel"><h2>Pekerjaan aktif per kategori</h2><div class="chart-box"><canvas id="chCat"></canvas></div></section>
+</div>
+<div class="grid g2">
+  <section class="panel flush"><div class="panel-head"><h2>Perlu perhatian</h2><a class="btn-sm plain" href="{{ url_for('work.index', st='_late') }}">Lihat semua</a></div>
+    {% if attention %}<div class="table-wrap"><table><thead><tr><th style="width:50%">Pekerjaan</th><th>PIC</th><th>Tenggat</th></tr></thead><tbody>
+    {% for w in attention %}<tr><td><a class="wlink" href="{{ url_for('work.detail', wid=w.id) }}">{{ w.title }}</a></td><td>{{ w.pic|avatar }}</td><td>{{ w.deadline|deadline }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<div class="empty">Tidak ada pekerjaan terlambat atau jatuh tempo minggu ini.</div>{% endif %}</section>
+  <section class="panel"><h2>Tim</h2>
+    <div class="team-list">{% for t in team %}<a class="team-row" href="{{ url_for('work.index', pic=t.u.username, st='_open') }}">{{ t.u.username|avatar }}<span class="muted">{{ t.aktif }} aktif{% if t.late %} · <b class="late">{{ t.late }} terlambat</b>{% endif %}</span></a>{% else %}<p class="muted">Belum ada anggota tim.</p>{% endfor %}</div>
+    <h2 style="margin-top:18px">Kajian risiko</h2>
+    <div class="mini-stats">{% for s, n in kaj.items() %}<span>{{ s|badge }}<b>{{ n }}</b></span>{% endfor %}</div>
+  </section>
+</div>
+<script type="application/json" id="dashData">{{ {'status': by_status, 'cat': by_cat}|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script><script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}

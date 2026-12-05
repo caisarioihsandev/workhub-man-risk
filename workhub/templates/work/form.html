@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import field, csrf with context %}
+{% block page_title %}{{ 'Ubah pekerjaan' if rec else 'Tambah pekerjaan' }}{% endblock %}
+{% block page_sub %}{{ rec.title if rec else 'Pekerjaan baru tim Manajemen Risiko' }}{% endblock %}
+{% block content %}
+<form class="panel" method="post" data-fitur="pekerjaan" data-work-id="{{ rec.id if rec else '' }}">{{ csrf() }}
+  {% if rec and not can('manage') %}<div class="flash info" style="margin-bottom:14px">PIC dan pemberi tugas hanya dapat dialihkan oleh VP atau Manager. Untuk menyerahkan hasil ke atasan, gunakan tombol Ajukan.</div>{% endif %}
+  {% if setting('WAJIB_REVIEW') == 'YA' and not can('review') %}<div class="flash info" style="margin-bottom:14px">Status "Selesai" ditetapkan VP/Manager lewat review.</div>{% endif %}
+  <div class="form-grid">{% for f in fields %}{{ field(f, data.get(f.k)) }}{% endfor %}</div>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for('work.detail', wid=rec.id) if rec else url_for('work.index') }}">Batal</a><button class="primary">Simpan</button></div>
+</form>
+{% endblock %}

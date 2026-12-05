@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}Impor AOI dari Excel{% endblock %}
+{% block page_sub %}Area of Improvement Risk Maturity Index{% endblock %}
+{% block actions %}<a class="btn-like secondary" href="{{ url_for('records.aoi') }}">&larr; Daftar AOI</a><a class="btn-like secondary" href="{{ url_for('records.aoi_template') }}">{{ icon('docs') }}Unduh template</a>{% endblock %}
+{% block content %}
+<form class="panel" method="post" enctype="multipart/form-data">{{ csrf() }}
+  <p class="muted" style="margin-bottom:14px">Masukkan banyak AOI sekaligus dari file pemetaan (.xlsx). Susunan kolom mengikuti template. File pemetaan dengan judul kolom yang sama juga bisa langsung dipakai. Urgensi, skor prioritas, kuadran, gelombang, dan urutan dihitung otomatis bila kosong.</p>
+  <div class="form-grid">
+    <label class="wide">File Excel (.xlsx) <span class="req">*</span><input type="file" name="file" accept=".xlsx,.xlsm" required></label>
+    <label>Tahun penilaian (bila kolom Tahun kosong)<input type="number" name="tahun" min="2000" max="2100" step="1" value="{{ opt.tahun }}" placeholder="dibaca dari judul file bila ada"></label>
+    <label>PIC tim MR bawaan<select name="pic">{% for p in pics %}<option value="{{ p.username }}"{{ ' selected' if p.username == opt.pic }}>{{ p.full_name }}</option>{% endfor %}</select></label>
+    <label>AOI yang sudah ada<select name="mode"><option value="skip"{{ ' selected' if opt.mode == 'skip' }}>Lewati</option><option value="update"{{ ' selected' if opt.mode == 'update' }}>Perbarui dengan isi file</option></select></label>
+    <label>Mulai hitung target dari<input type="date" name="mulai" value="{{ opt.mulai }}"></label>
+    <label class="check wide"><input type="checkbox" name="target_dari" value="1"{{ ' checked' if opt.target_dari }}> Isi target selesai yang kosong dari batas atas Gelombang (3, 9, atau 12 bulan)</label>
+  </div>
+  <div class="modal-actions"><button class="primary">Baca file dan tampilkan pratinjau</button></div>
+</form>
+
+{% if parsed %}
+{% set bad = parsed.rows|selectattr('_err')|list %}
+{% set warn = parsed.rows|rejectattr('_err')|selectattr('_warn')|list %}
+<div class="panel flush">
+  <div class="ai-sum" style="padding:14px 18px 0"><b>{{ fname }}</b> · sheet {{ parsed.sheet }} · {{ parsed.mapped }} kolom dikenali ·
+    <span class="badge green"><i></i>{{ n_ok }} siap</span>{% if bad %} <span class="badge red"><i></i>{{ bad|length }} bermasalah</span>{% endif %}{% if warn %} <span class="badge amber"><i></i>{{ warn|length }} catatan</span>{% endif %}</div>
+  <div class="table-wrap ai-tbl"><table>
+    <thead><tr><th>Baris</th><th>Tahun</th><th>Parameter</th><th style="width:30%">Rekomendasi</th><th>Prioritas</th><th>Unit / PIC</th><th>Target</th><th>Status</th><th>Keterangan</th></tr></thead>
+    <tbody>{% for r in parsed.rows %}
+      <tr class="{{ 'ai-bad' if r._err }}"><td>{{ r._row }}</td><td>{{ r.tahun }}</td><td>{{ r.parameter or '' }}</td><td><span class="clamp">{{ r.aoi or '' }}</span></td>
+        <td>{{ (r.kuadran or '').split(' (')[0] }}<small>{{ r.gelombang or '' }}</small></td>
+        <td>{{ r.unit_pj or '-' }}<small>{{ r.pic|uname }}</small></td>
+        <td>{% if r.target_date %}{{ r.target_date|fmtdate }}{% if r._auto %}<small>dari gelombang</small>{% endif %}{% else %}-{% endif %}</td>
+        <td>{{ r.status|badge }}</td><td>{% if r._err %}<span class="late">{{ r._err }}</span>{% else %}{{ r._warn or '' }}{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% if not parsed.rows %}<div class="empty">Tidak ada baris berisi data di file ini. Isi sheet Pemetaan mulai baris 5, lalu unggah lagi.</div>{% endif %}
+  {% if n_ok %}
+  <form method="post" action="{{ url_for('records.aoi_impor_simpan') }}" class="modal-actions" style="padding:0 18px 18px">{{ csrf() }}
+    <input type="hidden" name="payload" value="{{ payload }}"><input type="hidden" name="mode" value="{{ opt.mode }}"><input type="hidden" name="file" value="{{ fname }}">
+    <span class="muted">AOI yang sudah ada akan {{ 'diperbarui' if opt.mode == 'update' else 'dilewati' }}.</span>
+    <button class="primary">Impor {{ n_ok }} AOI</button></form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

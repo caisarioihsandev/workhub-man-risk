@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}{{ 'Ubah pengguna' if rec else 'Tambah pengguna' }}{% endblock %}
+{% block content %}
+<form class="panel" method="post">{{ csrf() }}
+  <div class="form-grid">
+    {% if not rec %}<label>Username<input name="username" required pattern="[a-z0-9._\-]{3,30}" value="{{ data.username or '' }}"><span class="help">Huruf kecil, angka, titik, atau garis bawah. Tidak bisa diubah.</span></label>{% endif %}
+    <label>Nama lengkap<input name="full_name" required value="{{ data.full_name or '' }}"></label>
+    <label>Jabatan<input name="jabatan" list="dlJab" value="{{ data.jabatan or '' }}"><datalist id="dlJab"><option value="Manager Manajemen Risiko"><option value="VP Manajemen Risiko"><option value="Staf Manajemen Risiko"><option value="Direktur"></datalist></label>
+    <label>Email<input type="email" name="email" value="{{ data.email or '' }}"><span class="help">Untuk disposisi, pengingat, dan lupa password</span></label>
+    <label>Peran (hak akses)<select name="role">{% for k, r in roles.items() %}<option value="{{ k }}"{{ ' selected' if data.role == k }}>{{ r.label }}</option>{% endfor %}</select></label>
+    <label>Status<select name="is_active"><option value="1">Aktif</option><option value="0"{{ ' selected' if (data.is_active|string) == '0' }}>Nonaktif</option></select></label>
+    {% if not rec %}<label class="wide">Password awal<input type="password" name="password" placeholder="Kosongkan untuk dibuat otomatis" autocomplete="new-password"><span class="help">Minimal 8 karakter, berisi huruf dan angka. Pengguna wajib menggantinya saat login pertama.</span></label>{% endif %}
+  </div>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for('admin.users') }}">Batal</a><button class="primary">Simpan</button></div>
+</form>
+{% endblock %}

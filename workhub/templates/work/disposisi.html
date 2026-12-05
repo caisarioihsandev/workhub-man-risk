@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}Disposisi pekerjaan{% endblock %}
+{% block page_sub %}{{ w.title }}{% endblock %}
+{% block content %}
+<form class="panel" method="post">{{ csrf() }}
+  {% if not mail %}<div class="flash info" style="margin-bottom:14px">Email belum dikonfigurasi, disposisi dikirim sebagai notifikasi di Workhub.</div>{% endif %}
+  <label>Penerima (pilih dari anggota tim)</label>
+  <div class="pk-list" style="margin:8px 0 16px">{% for m in members %}<label class="pk-item"><input type="checkbox" name="users" value="{{ m.username }}"> {{ m.username|avatar }}<small>{{ m.jabatan or (m.role|rolelabel) }}{{ '' if m.email else ' · tanpa email' }}</small></label>{% endfor %}</div>
+  <label class="wide">Pesan disposisi<textarea name="pesan" rows="4" maxlength="3000"></textarea></label>
+  <label class="check" style="margin-top:10px"><input type="checkbox" name="cc_me" value="1"> Kirim salinan email ke saya</label>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for('work.detail', wid=w.id) }}">Batal</a><button class="primary">Kirim disposisi</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block page_title %}Kalkulator Risiko{% endblock %}
+{% block page_sub %}Isi nilai, hasil langsung dihitung otomatis{% endblock %}
+{% block content %}
+<div id="kalRoot">
+  <div class="tabs ktabs" id="kTabs"></div>
+  <div class="kwrap">
+    <section class="panel kin-panel"><h2>Masukan</h2><form class="form-grid kform" id="kForm"></form>
+      <div class="kbtns">
+        {% if can('edit') %}<input id="kJudul" maxlength="150" placeholder="Nama perhitungan, mis. CBA investasi kapal 2027"><button class="primary" id="kSave" type="button">Simpan perhitungan</button>{% endif %}
+        <button class="secondary" id="kReset" type="button">Kembalikan contoh</button><button class="secondary" id="kPrint" type="button">Cetak</button></div>
+    </section>
+    <section class="panel kout-panel" id="kOut"><h2>Hasil</h2><div id="kRes"></div></section>
+  </div>
+  <section class="panel flush" id="kHist"><h2 style="padding:18px 20px 0">Riwayat perhitungan tersimpan</h2><div id="kHistBody"><div class="empty">Memuat...</div></div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/kalkulator.js') }}"></script>{% endblock %}

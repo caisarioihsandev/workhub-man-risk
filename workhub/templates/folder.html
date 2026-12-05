@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block page_title %}Folder dokumen{% endblock %}
+{% block page_sub %}{{ root }}{% for c in crumbs %} / {{ c[0] }}{% endfor %}{% endblock %}
+{% block content %}
+<div class="panel flush">
+  <div class="crumbs"><a href="/files/folder/">{{ root }}</a>{% for c in crumbs %} <span>/</span> <a href="{{ c[1] }}">{{ c[0] }}</a>{% endfor %}</div>
+  <table class="tbl"><thead><tr><th>Nama</th><th style="width:140px">Ukuran</th></tr></thead><tbody>
+  {% for it in items %}<tr><td><a class="fl-item" href="{{ it.url }}"{% if not it.dir %} target="_blank" rel="noopener"{% endif %}><span class="fl-ic{{ ' dir' if it.dir }}">{{ icon('docs' if it.dir else 'kajian') }}</span>{{ it.name }}</a></td>
+    <td>{% if it.size is not none %}{{ '%.1f'|format(it.size / 1024) if it.size < 1048576 else '%.1f'|format(it.size / 1048576) }} {{ 'KB' if it.size < 1048576 else 'MB' }}{% else %}folder{% endif %}</td></tr>
+  {% else %}<tr><td colspan="2" class="empty">Folder kosong.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf, postbtn with context %}
+{% block page_title %}Task Tim{% endblock %}
+{% block page_sub %}Catatan, to-do, dan pengingat ringan untuk tim{% endblock %}
+{% block content %}
+<div class="tabs">{% for k, l in [('saya','Task saya'),('tim','Task tim'),('semua','Semua yang terlihat')] %}<a class="tab {{ 'active' if tab == k }}" href="?tab={{ k }}">{{ l }}</a>{% endfor %}</div>
+<div class="grid g2 tasks-grid">
+  <form class="panel" method="post" action="{{ url_for('collab.tasks', tab=tab) }}">{{ csrf() }}{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+    <h2>{{ 'Ubah task' if edit else 'Task baru' }}</h2>
+    <div class="form-grid">
+      <label class="wide">Judul<input name="title" maxlength="200" required value="{{ edit.title if edit else '' }}"></label>
+      <label class="wide">Catatan<textarea name="body" rows="3">{{ edit.body if edit else '' }}</textarea></label>
+      <label>Tenggat<input type="date" name="due_date" value="{{ edit.due_date if edit else '' }}"></label>
+      <label>Tugaskan ke<select name="assignee"><option value="">- diri sendiri -</option>{% for m in members %}<option value="{{ m.username }}"{{ ' selected' if edit and edit.assignee == m.username }}>{{ m.full_name }}</option>{% endfor %}</select></label>
+      <label>Visibilitas<select name="visibility"><option value="pribadi">Pribadi</option><option value="tim"{{ ' selected' if edit and edit.visibility == 'tim' }}>Seluruh tim</option></select></label>
+    </div>
+    <div class="modal-actions">{% if edit %}<a class="btn-like secondary" href="?tab={{ tab }}">Batal</a>{% endif %}<button class="primary">Simpan</button></div>
+  </form>
+  <section class="panel">
+    {% for t in rows %}
+    <div class="task-item{{ ' done' if t.done }}">
+      {{ postbtn(url_for('collab.task_act', tid=t.id, act='toggle', tab=tab), 'Selesai' if not t.done else 'Buka lagi', 'tk-check' ~ (' on' if t.done else ''), ic='done') }}
+      <div class="tk-main"><b>{{ t.title }}</b>{% if t.body %}<p>{{ t.body|nl2br }}</p>{% endif %}
+        <small class="muted">{{ t.created_by|uname }}{% if t.assignee %} &rarr; {{ t.assignee|uname }}{% endif %}{% if t.due_date %} · {{ t.due_date|deadline(t.done) }}{% endif %} · {{ 'Tim' if t.visibility == 'tim' else 'Pribadi' }}</small></div>
+      {% if t.created_by == user.username or can('manage') %}<div class="actions"><a class="btn-sm icon" href="?tab={{ tab }}&edit={{ t.id }}" title="Ubah" aria-label="Ubah">{{ icon('edit') }}</a>{{ postbtn(url_for('collab.task_act', tid=t.id, act='delete', tab=tab), 'Hapus', 'btn-sm icon danger', 'Hapus task ini?', ic='del') }}</div>{% endif %}
+    </div>
+    {% else %}<div class="empty">Belum ada task di sini.</div>{% endfor %}
+  </section>
+</div>
+{% endblock %}

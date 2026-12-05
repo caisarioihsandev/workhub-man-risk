@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import postbtn, csrf with context %}
+{% block page_title %}Pengguna{% endblock %}
+{% block page_sub %}{{ rows|length }} pengguna{% endblock %}
+{% block actions %}<a class="btn-like primary" href="{{ url_for('admin.user_form') }}">+ Pengguna</a>{% endblock %}
+{% block content %}
+<div class="panel flush">
+  <div class="tbl-tools"><input type="search" class="tbl-q" data-filter-table="utable" placeholder="Cari pengguna..."></div>
+  <div class="table-wrap"><table id="utable" data-sortable><thead><tr><th class="sortable">Nama</th><th class="sortable">Email</th><th class="sortable">Peran</th><th class="sortable">Status</th><th class="sortable">Login terakhir</th><th>Aksi</th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td>{{ r.username|avatar }}<small>{{ r.username }}{% if r.jabatan %} · {{ r.jabatan }}{% endif %}</small></td>
+    <td>{{ r.email or '-' }}</td><td>{{ r.role|rolelabel }}</td>
+    <td>{{ ('Aktif' if r.is_active else 'Nonaktif')|badge }}{% if r.must_change %}<small>menunggu ganti password</small>{% endif %}</td>
+    <td>{{ r.last_login or '-' }}</td>
+    <td><div class="actions">
+      <a class="btn-sm icon" href="{{ url_for('admin.user_form', uid=r.id) }}" title="Ubah" aria-label="Ubah">{{ icon('edit') }}</a>
+      {% if r.id != user.id %}<details class="reset-pop"><summary class="btn-sm icon" title="Reset password" aria-label="Reset password">{{ icon('reset') }}</summary>
+        <form method="post" action="{{ url_for('admin.user_reset', uid=r.id) }}" class="pop">{{ csrf() }}<label>Password baru<input type="password" name="password" placeholder="Kosongkan untuk otomatis" autocomplete="new-password"></label><button class="primary btn-sm">Reset password</button></form></details>{% endif %}
+      {% if not r.is_active and r.id != user.id %}{{ postbtn(url_for('admin.user_delete', uid=r.id), 'Hapus akun', 'btn-sm icon danger', 'Hapus akun "' ~ r.full_name ~ '" secara permanen? Data yang pernah dibuat tetap tersimpan.', ic='del') }}{% endif %}
+    </div></td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+<div class="panel"><h2>Peran</h2><dl class="kv">
+  <dt>Superadmin</dt><dd>Administrator sistem: melihat semua halaman, menambah pengguna, reset password, pengaturan, dan audit log. Tidak mengubah data dan tidak memutuskan review.</dd>
+  <dt>Manager Manajemen Risiko</dt><dd>Mengelola semua data, menyetujui review (termasuk mengambil alih review yang dipegang orang lain), mengatur pengguna, pengaturan, dan audit log.</dd>
+  <dt>VP Manajemen Risiko</dt><dd>Mengelola dan menghapus semua data, mengalihkan PIC, menyetujui review yang ditujukan kepadanya, melihat audit log.</dd>
+  <dt>Staf Manajemen Risiko</dt><dd>Menambah pekerjaan, mengubah pekerjaan miliknya sendiri, dan mengajukan review ke atasan.</dd>
+  <dt>Direksi / Pimpinan</dt><dd>Melihat semua halaman tanpa bisa mengubah.</dd></dl></div>
+{% endblock %}

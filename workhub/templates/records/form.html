@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import field, csrf with context %}
+{% block page_title %}{{ ('Ubah ' if rec else 'Tambah ') ~ cfg.singular if not readonly else cfg.title }}{% endblock %}
+{% block page_sub %}{{ (rec[cfg.label_key]|truncate(90)) if rec else cfg.title }}{% endblock %}
+{% block content %}
+<form class="panel" method="post" data-fitur="{{ mod }}">{{ csrf() }}<input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+  {% if cfg.intro and not readonly %}<p class="muted" style="margin-bottom:12px">{{ cfg.intro }}</p>{% endif %}
+  {% if cfg.review and setting('WAJIB_REVIEW') == 'YA' and not can('review') %}<div class="flash info" style="margin-bottom:14px">Status "{{ cfg.closed }}" ditetapkan VP/Manager lewat review.</div>{% endif %}
+  <div class="form-grid">{% for f in cfg.fields %}{{ field(f, data.get(f.k), docs=docs, readonly=readonly) }}{% endfor %}</div>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for({'kajian':'records.kajian','rekom':'records.rekom','aoi':'records.aoi','docs':'records.docs'}[mod]) }}">Kembali</a>{% if not readonly %}<button class="primary">Simpan</button>{% endif %}</div>
+</form>
+{% if can_review %}
+<form class="panel rv-box" id="review" method="post" action="{{ url_for('records.review', slug=slug, rid=rec.id) }}">{{ csrf() }}
+  <h2>Keputusan review</h2>
+  <label>Catatan reviewer<textarea name="comment" rows="3" placeholder="Wajib diisi bila meminta revisi."></textarea></label>
+  <div class="rv-actions"><button class="secondary" name="decision" value="Revisi">Minta revisi</button><button class="primary" name="decision" value="Disetujui">Setujui</button></div>
+</form>
+{% endif %}
+{% if reviews %}<div class="panel"><h2>Riwayat review</h2><ul class="timeline">{% for h in reviews %}<li class="{{ 'ok' if h.decision == 'Disetujui' else 'rev' }}"><b>{{ h.decision }}</b> oleh {{ h.reviewer|uname }} <span class="muted">{{ h.created_at }}</span>{% if h.comment %}<br>{{ h.comment }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Masuk - Workhub MR{% endblock %}
+{% block body %}
+<section id="login" class="login">
+  <svg class="lg-blob lb1" viewBox="0 0 500 500" aria-hidden="true"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2AACE2"/><stop offset="1" stop-color="#1D5FB3"/></linearGradient></defs><path fill="url(#lgA)" d="M421 312c-23 78-102 136-186 128S78 371 62 290 81 120 160 83s175-30 226 30 58 121 35 199z"/></svg>
+  <svg class="lg-blob lb2" viewBox="0 0 500 500" aria-hidden="true"><defs><linearGradient id="lgB" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8FE3D6"/><stop offset="1" stop-color="#7FD3F5"/></linearGradient></defs><path fill="url(#lgB)" d="M402 296c-30 70-112 112-188 92S70 300 80 224s76-142 154-150 164 50 178 116-10 106-10 106z"/></svg>
+  <div class="lg-grid">
+    <div class="lg-left">
+      <img class="lg-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Perikanan Indonesia">
+      <h2 class="lg-title">Kelola risiko, <br><span>jaga arah</span> <br>perusahaan.</h2>
+      <p class="lg-sub">Satu ruang kerja untuk tim Manajemen Risiko: pekerjaan, kajian, tindak lanjut, dan kepatuhan regulasi.</p>
+    </div>
+    <div class="lg-right">
+    {% if mode == 'login' %}
+      <form method="post" class="login-card" autocomplete="on">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="lg-head"><span class="lg-eyebrow">Masuk ke Workhub</span><h1>Selamat datang kembali</h1><p>Lanjutkan pekerjaan tim Manajemen Risiko hari ini.</p></div>
+        {% with msgs = get_flashed_messages(with_categories=true) %}{% for c, m in msgs %}<div class="flash {{ 'error' if c == 'error' else 'ok' }}">{{ m }}</div>{% endfor %}{% endwith %}
+        <label>Username<input name="username" autocomplete="username" required autofocus value="{{ request.form.username or '' }}"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <a class="forgot-link" href="{{ url_for('auth.forgot') }}">Lupa password?</a>
+        {% if err %}<div class="flash error">{{ err }}</div>{% endif %}
+        <button class="primary block lg-go" type="submit">Masuk</button>
+      </form>
+    {% else %}
+      <form method="post" class="login-card" autocomplete="off">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="step" value="{{ step }}">
+        <div class="lg-head"><span class="lg-eyebrow">Lupa password</span><h1>Atur ulang password</h1>
+          <p class="muted">{% if step == 1 %}Masukkan username atau email yang terdaftar. Kode verifikasi akan dikirim ke email Anda.{% else %}Masukkan kode dari email dan password baru Anda.{% endif %}</p></div>
+        <label>Username atau email<input name="fid" autocomplete="username" value="{{ ident }}" {{ 'readonly' if step == 2 }} required></label>
+        {% if step == 2 %}
+        <label>Kode verifikasi (6 digit)<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+        <label>Password baru<input name="npw" type="password" autocomplete="new-password" required></label>
+        <label>Ulangi password baru<input name="npw2" type="password" autocomplete="new-password" required></label>
+        <span class="help">Minimal 8 karakter, berisi huruf dan angka.</span>
+        {% endif %}
+        {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+        {% if err %}<div class="flash error">{{ err }}</div>{% endif %}
+        {% if not mail_ready %}<div class="flash info">Email belum dikonfigurasi di server ini. Hubungi tim Manajemen Risiko untuk reset password.</div>{% endif %}
+        <button class="primary block" type="submit">{{ 'Kirim kode ke email' if step == 1 else 'Simpan password baru' }}</button>
+        <div class="fp-foot"><a class="forgot-link" href="{{ url_for('auth.login') }}">&larr; Kembali ke halaman masuk</a></div>
+        <p class="fp-help">Tidak punya email terdaftar atau tidak menerima kode? Hubungi tim Manajemen Risiko untuk reset password.</p>
+      </form>
+    {% endif %}
+    </div>
+  </div>
+  <small class="lg-foot">{{ setting('NAMA_PERUSAHAAN') }} · {{ setting('NAMA_APLIKASI') }}</small>
+</section>
+{% endblock %}

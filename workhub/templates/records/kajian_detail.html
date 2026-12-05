@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}{{ k.judul }}{% endblock %}
+{% block page_sub %}Kajian risiko{% if k.nomor %} · {{ k.nomor }}{% endif %}{% endblock %}
+{% block actions %}<a class="btn-like secondary" href="{{ url_for('records.kajian') }}">&larr; Daftar</a>{% if can('edit') %}<a class="btn-like secondary" href="{{ url_for('records.form', slug='kajian', rid=k.id) }}">Ubah</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="panel"><div class="wd-grid">
+  <div><small>Status</small>{{ k.status|badge }}</div><div><small>Kesimpulan</small>{{ k.kesimpulan|badge }}</div>
+  <div><small>Jenis</small>{{ k.jenis or '-' }}</div><div><small>Unit pemohon</small>{{ k.unit_pemohon or '-' }}</div>
+  <div><small>PIC</small>{{ k.pic|avatar }}</div><div><small>Permintaan</small>{{ k.tgl_permintaan|fmtdate }}</div>
+  <div><small>Opini</small>{{ k.tgl_opini|fmtdate }}</div><div><small>Dokumen</small>{{ k.drive_url|link('Buka dokumen') }}</div>
+  {% if w %}<div><small>Pekerjaan terkait</small><a href="{{ url_for('work.detail', wid=w.id) }}">{{ w.title }}</a></div>{% endif %}
+</div>{% if k.ringkasan %}<div class="wd-notes">{{ k.ringkasan|nl2br }}</div>{% endif %}</div>
+{% if can_review %}
+<form class="panel rv-box" id="review" method="post" action="{{ url_for('records.review', slug='kajian', rid=k.id) }}">{{ csrf() }}<input type="hidden" name="next" value="{{ url_for('records.kajian_detail', rid=k.id) }}">
+  <h2>Keputusan review</h2><label>Catatan reviewer<textarea name="comment" rows="3" placeholder="Wajib diisi bila meminta revisi."></textarea></label>
+  <div class="rv-actions"><button class="secondary" name="decision" value="Revisi">Minta revisi</button><button class="primary" name="decision" value="Disetujui">Setujui &amp; finalkan</button></div></form>
+{% endif %}
+<div class="panel flush"><div class="panel-head"><h2>Rekomendasi dari kajian ini</h2>{% if can('edit') %}<a class="btn-sm plain" href="{{ url_for('records.form', slug='tindak-lanjut', sumber='Kajian Risiko', sumber_id=k.id, next=url_for('records.kajian_detail', rid=k.id)) }}">+ Rekomendasi</a>{% endif %}</div>
+  {% if rek %}<div class="table-wrap"><table><thead><tr><th style="width:44%">Rekomendasi</th><th>Unit PJ</th><th>PIC</th><th>Target</th><th>Status</th></tr></thead><tbody>
+  {% for r in rek %}<tr><td><a class="wlink" href="{{ url_for('records.form', slug='tindak-lanjut', rid=r.id) }}">{{ r.uraian }}</a></td><td>{{ r.unit_pj or '-' }}</td><td>{{ r.pic|avatar }}</td><td>{{ r.target_date|deadline(r.status in ['Selesai','Tidak Relevan']) }}</td><td>{{ r.status|badge }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty">Belum ada rekomendasi.</div>{% endif %}</div>
+{% if reviews %}<div class="panel"><h2>Riwayat review</h2><ul class="timeline">{% for h in reviews %}<li class="{{ 'ok' if h.decision == 'Disetujui' else 'rev' }}"><b>{{ h.decision }}</b> oleh {{ h.reviewer|uname }} <span class="muted">{{ h.created_at }}</span>{% if h.comment %}<br>{{ h.comment }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends 'base.html' if user else 'bare.html' %}
+{% block page_title %}{{ {400: 'Permintaan tidak valid', 403: 'Akses ditolak', 404: 'Tidak ditemukan', 413: 'File terlalu besar'}[code] }}{% endblock %}
+{% block content %}<div class="panel"><p>{% if code == 403 %}Anda tidak memiliki hak akses untuk halaman atau tindakan ini.{% elif code == 404 %}Halaman atau data yang dicari tidak ada.{% elif code == 413 %}Ukuran file melebihi 20 MB.{% else %}{{ error.description }}{% endif %}</p>
+<p style="margin-top:12px"><a class="btn-like" href="{{ url_for('main.home') }}">Kembali ke beranda</a></p></div>{% endblock %}

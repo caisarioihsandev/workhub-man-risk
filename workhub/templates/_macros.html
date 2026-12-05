@@ -1,0 +1,52 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro field(f, v, before=None, docs=None, readonly=False) %}
+{%- set name = f.k -%}
+{%- set req = ' required' if f.req else '' -%}
+{%- set dis = ' disabled' if readonly else '' -%}
+<label class="{{ 'wide' if f.w }}">{{ f.l }}{% if f.req %} <span class="req">*</span>{% endif %}
+  {%- if f.t == 'textarea' -%}
+    <textarea name="{{ name }}" rows="4"{{ req }}{{ dis }}>{{ v or '' }}</textarea>
+  {%- elif f.t == 'select' -%}
+    <select name="{{ name }}"{{ req }}{{ dis }}>{% if not f.req %}<option value="">- pilih -</option>{% endif %}
+      {%- for o in enums()[f.e] %}<option value="{{ o }}"{{ ' selected' if (v|string) == o }}>{{ o }}</option>{% endfor %}</select>
+  {%- elif f.t in ('user', 'reviewer') -%}
+    <select name="{{ name }}"{{ dis }}><option value="">- pilih -</option>
+      {%- for u in active_users(['manager','vp'] if f.t == 'reviewer' else ['manager','vp','staf']) %}<option value="{{ u.username }}"{{ ' selected' if v == u.username }}>{{ u.full_name }} ({{ u.username }})</option>{% endfor %}
+      {%- if v and v not in users_map() %}<option value="{{ v }}" selected>{{ v }} (belum ada akun)</option>{% endif %}</select>
+  {%- elif f.t == 'users' -%}
+    {%- set chosen = (v or '').split(',') -%}
+    <div class="checklist">{% for u in active_users(['manager','vp','staf']) %}<label><input type="checkbox" name="{{ name }}" value="{{ u.username }}"{{ ' checked' if u.username in chosen }}{{ dis }}> {{ u.full_name }}</label>{% endfor %}</div>
+  {%- elif f.t == 'doc' -%}
+    <select name="{{ name }}"{{ dis }}><option value="">- tidak ada -</option>{% for d in docs or [] %}<option value="{{ d.id }}"{{ ' selected' if (v|string) == (d.id|string) }}>{{ d.name }}</option>{% endfor %}</select>
+  {%- elif f.t == 'date' -%}
+    <input type="date" name="{{ name }}" value="{{ (v or '')[:10] }}"{{ req }}{{ dis }}>
+  {%- elif f.t == 'number' -%}
+    <input type="number" step="any" name="{{ name }}" value="{{ '' if v is none else v }}"{% if f.min is defined %} min="{{ f.min }}"{% endif %}{% if f.max is defined %} max="{{ f.max }}"{% endif %}{{ req }}{{ dis }}>
+  {%- elif f.t == 'list' -%}
+    <input name="{{ name }}" value="{{ v or '' }}" list="dl_{{ name }}"{{ req }}{{ dis }}><datalist id="dl_{{ name }}">{% for o in enums()[f.e] %}<option value="{{ o }}">{% endfor %}</datalist>
+  {%- elif f.t == 'url' -%}
+    <span class="up-row"><input type="text" name="{{ name }}" value="{{ v or '' }}" placeholder="Tempel tautan (https://...) atau unggah file"{{ req }}{{ dis }}>
+    {%- if f.up and not readonly and can('edit') %}<button type="button" class="btn-sm plain" data-upload="{{ name }}">{{ icon('send') }}Unggah file</button>
+    {%- if f.folder %}<button type="button" class="btn-sm plain" data-upload-folder="{{ name }}">{{ icon('docs') }}Impor folder</button>{% endif %}{% endif %}</span>
+    {%- if f.up %}<span class="help up-note" data-note="{{ name }}">{{ storage_note() }}{{ ' Impor folder menyalin seluruh isi folder beserta subfoldernya.' if f.folder }}</span>{% endif %}
+  {%- else -%}
+    <input name="{{ name }}" value="{{ v or '' }}"{{ req }}{{ dis }}>
+  {%- endif -%}
+  {%- if f.help %}<span class="help">{{ f.help }}</span>{% endif -%}
+</label>
+{% endmacro %}
+
+{% macro prog(p, done=False) %}<div class="prog"><div class="bar {{ 'green' if done }}"><i style="width:{{ p or 0 }}%"></i></div><span>{{ p or 0 }}%</span></div>{% endmacro %}
+
+{% macro metachips(m, r) -%}
+{%- if m and m.s %}<span class="mchip{{ ' ok' if m.d == m.s }}" title="Subtugas selesai">{{ icon('done') }}{{ m.d }}/{{ m.s }}</span>{% endif -%}
+{%- if m and m.c %}<span class="mchip" title="Komentar">{{ icon('chat') }}{{ m.c }}</span>{% endif -%}
+{%- if r.ulang and r.ulang != 'Tidak' %}<span class="mchip rep" title="Berulang">{{ icon('repeat') }}{{ r.ulang }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro postbtn(action, label, cls='btn-sm plain', confirm=None, fields=None, ic=None) -%}
+<form method="post" action="{{ action }}" class="inline"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>{{ csrf() }}
+{%- for k, v in (fields or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor -%}
+<button class="{{ cls }}" title="{{ label }}" aria-label="{{ label }}">{% if ic %}{{ icon(ic) }}{% endif %}{% if not ic or 'icon' not in cls %}{{ label }}{% endif %}</button></form>
+{%- endmacro %}

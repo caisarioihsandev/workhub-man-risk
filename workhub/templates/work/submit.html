@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}Ajukan review{% endblock %}
+{% block page_sub %}{{ w.title }}{% endblock %}
+{% block content %}
+<form class="panel" method="post">{{ csrf() }}
+  <div class="flash info" style="margin-bottom:14px">Pekerjaan akan berpindah ke meja reviewer: kolom PIC berubah menjadi reviewer, dan {{ pelaksana|uname }} tercatat sebagai pelaksana. Bila reviewer meminta revisi, pekerjaan otomatis kembali ke pelaksana.</div>
+  {% if not reviewers %}<div class="flash error">Belum ada pengguna dengan peran Manager atau VP yang bisa mereview.</div>{% endif %}
+  <div class="form-grid">
+    <label class="wide">Serahkan kepada (atasan / pemberi tugas)<select name="reviewer" required>{% for r in reviewers %}<option value="{{ r.username }}"{{ ' selected' if r.username == default }}>{{ r.full_name }}{% if r.jabatan %} - {{ r.jabatan }}{% endif %}{{ ' (pemberi tugas)' if r.username == w.pemberi_tugas }}</option>{% endfor %}</select></label>
+    <label>Progres (%)<input type="number" name="progress" min="0" max="100" value="{{ [w.progress or 0, 90]|max }}"></label>
+    <label class="wide">Catatan untuk reviewer<textarea name="catatan" rows="4" maxlength="1000" placeholder="Ringkas hasil pekerjaan, hal yang perlu diperhatikan, atau tautan dokumen final."></textarea></label>
+  </div>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for('work.detail', wid=w.id) }}">Batal</a><button class="primary"{{ ' disabled' if not reviewers }}>Serahkan ke reviewer</button></div>
+</form>
+{% endblock %}

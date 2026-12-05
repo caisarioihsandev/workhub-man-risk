@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block page_title %}Unggah folder / file kajian{% endblock %}
+{% block page_sub %}Satu folder atau satu file menjadi satu kajian{% endblock %}
+{% block actions %}<a class="btn-like secondary" href="{{ url_for('records.kajian') }}">&larr; Daftar kajian</a>{% endblock %}
+{% block content %}
+<div class="panel" id="upRoot" data-store="{{ 'Google Drive' if config.DRIVE_MODE else 'server Workhub' }}">
+  <p class="muted" style="margin-bottom:14px">Tarik <b>folder</b> untuk membuat satu kajian per folder: seluruh isinya, termasuk subfolder, disalin ke
+    {{ 'Google Drive' if config.DRIVE_MODE else 'penyimpanan server' }} di <b>Workhub MR - Dokumen / Kajian Risiko / nama folder</b>.
+    Tarik <b>file lepas</b> untuk membuat satu kajian per file. Judul diambil dari nama folder atau file dan bisa diubah sebelum disimpan.</p>
+  <div class="bk-drop" id="upDrop"><span class="bk-ic">{{ icon('docs') }}</span><b>Tarik folder atau file ke sini</b>
+    <small>atau <a href="#" id="pickFolder">pilih folder</a> · <a href="#" id="pickFiles">pilih file</a> · maks. 20 MB per file · 300 file per folder</small></div>
+  <div class="bk-defaults">
+    <label>Status untuk semua<select id="upStatus">{% for s in statuses %}<option{{ ' selected' if s == def_status }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Jenis kajian<select id="upJenis"><option value="">- pilih -</option>{% for s in enums()['jenisKajian'] %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label>Kesimpulan<select id="upKes">{% for s in enums()['kesimpulan'] %}<option{{ ' selected' if s == 'Belum Ada' }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>PIC tim MR<select id="upPic">{% for x in active_users(['manager','vp','staf']) %}<option value="{{ x.username }}"{{ ' selected' if x.username == user.username }}>{{ x.full_name }}</option>{% endfor %}</select></label>
+  </div>
+  <div id="upList"></div>
+  <div id="upErr" class="flash error hidden" style="margin-top:12px"></div>
+  <div class="modal-actions"><a class="btn-like secondary" href="{{ url_for('records.kajian') }}">Batal</a><button class="primary" type="button" id="upGo" disabled>Unggah &amp; simpan</button></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/unggah.js') }}"></script>{% endblock %}

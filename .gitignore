@@ -1,37 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environment
-.venv/
-venv/
-env/
-
-# Environment variables / secrets
 .env
-.env.*
-!.env.example
+instance/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
 
-# SQLite database
-*.db
-*.sqlite
-*.sqlite3
+.virt/
+.venv/
+.env
+instance/
 
-# Database backups
-*_backup*.db
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.temp
+.virt/
+.venv/
+.env
+instance/

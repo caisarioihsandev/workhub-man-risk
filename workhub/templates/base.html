@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ setting('NAMA_APLIKASI') or 'Workhub MR' }}{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/flask.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body data-csrf="{{ csrf_token() }}" data-me="{{ user.username if user else '' }}">
+{% block body %}
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="Perikanan Indonesia"></div>
+      <div class="brand-txt"><b>{{ setting('NAMA_APLIKASI') or 'Workhub MR' }}</b><small>{{ setting('NAMA_PERUSAHAAN') }}</small></div>
+    </div>
+    <nav id="nav">
+      {%- set ns = namespace(grp=None) -%}
+      {%- for grp, ep, label, perm in NAV -%}
+        {%- if grp %}{% set ns.grp = grp %}{% elif perm == '*' or can(perm) -%}
+          {%- if not user.must_change or ep == 'account.index' -%}
+          {%- if ns.grp %}<div class="grp">{{ ns.grp }}</div>{% set ns.grp = None %}{% endif -%}
+          <a href="{{ url_for(ep) }}" class="{{ 'active' if nav_active(ep) }}"><span class="ic">{{ icon(NAV_ICON[ep]) }}</span>{{ label }}</a>
+          {%- endif -%}
+        {%- endif -%}
+      {%- endfor %}
+    </nav>
+    <div class="sidebar-user">
+      <span class="who-av">{% if user.photo %}<img src="{{ user.photo }}" alt="">{% else %}{{ user.full_name|initials }}{% endif %}</span>
+      <div class="who"><b>{{ user.full_name }}</b><small>{{ user.jabatan or (user.role|rolelabel) }}</small></div>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link-light">Keluar</button></form>
+    </div>
+  </aside>
+  <div id="navBackdrop" class="nav-backdrop"></div>
+  <main>
+    <header class="topbar">
+      <button id="btnMenu" class="icon-btn menu-btn" type="button" aria-label="Buka menu">{{ icon('menu') }}</button>
+      <div class="tb-title"><h1>{% block page_title %}{% endblock %}</h1><p class="muted">{% block page_sub %}{% endblock %}</p></div>
+      <div class="top-actions"><div id="pageActions">{% block actions %}{% endblock %}</div>
+        <span id="bellWrap"><button id="btnBell" class="icon-btn bell" type="button" aria-label="Notifikasi">{{ icon('bell') }}<b id="bellBadge" class="bell-badge hidden"></b></button></span></div>
+    </header>
+    <div id="page" class="content">
+      {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="flashes">{% for c, m in msgs %}<div class="flash {{ 'error' if c == 'error' else 'ok' if c == 'ok' else 'info' }}">{{ m }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <div id="notifPanel" class="notif-panel hidden"></div>
+</div>
+<div id="chatRoot"><button id="chatFab" class="chat-fab" title="Obrolan" aria-label="Buka obrolan">{{ icon('chat') }}<b id="chatBadge" class="chat-badge hidden"></b></button><section id="chatPanel" class="chat-panel hidden" aria-label="Obrolan"></section></div>
+<div id="toast" class="toast hidden"></div>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-box"><div class="modal-head"><h2 id="modalTitle"></h2><button class="close" id="modalClose" type="button" aria-label="Tutup">&times;</button></div><div id="modalBody"></div></div></div>
+{% endblock %}
+<script src="{{ url_for('static', filename='js/app.js', v='2') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

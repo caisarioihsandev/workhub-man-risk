@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf, prog, postbtn with context %}
+{% block page_title %}{{ w.title }}{% endblock %}
+{% block page_sub %}Pekerjaan #{{ w.id }} · {{ w.category }}{% endblock %}
+{% block actions %}<a class="btn-like secondary" href="{{ url_for('work.index') }}">&larr; Daftar</a>{% endblock %}
+{% block content %}
+{% set SUB = ['Belum Dimulai','Dalam Proses','Revisi'] %}
+<div class="wd panel">
+  <div class="wd-head">
+    {% if can_edit and w.status not in ('Menunggu Review', 'Ditahan') %}
+    <form method="post" action="{{ url_for('work.set_status', wid=w.id) }}" class="inline">{{ csrf() }}
+      <select name="status" data-autosubmit aria-label="Ubah status">{% for s in enums().statusKerja if s != 'Menunggu Review' and (s != 'Selesai' or can('review') or w.status == 'Selesai') %}<option{{ ' selected' if s == w.status }}>{{ s }}</option>{% endfor %}</select></form>
+    {% else %}{{ w.status|badge }}{% endif %}
+    {{ w.priority|badge }}<span class="tag">{{ w.category }}</span>
+    {% if w.ulang and w.ulang != 'Tidak' %}<span class="mchip rep">{{ icon('repeat') }}Berulang {{ w.ulang|lower }}</span>{% endif %}
+    {% if w.ulang_dari %}<a class="muted" style="font-size:12px" href="{{ url_for('work.detail', wid=w.ulang_dari) }}">lanjutan #{{ w.ulang_dari }}</a>{% endif %}
+    <span class="spacer"></span>
+    <div class="actions">
+      {% if can_edit and w.status in SUB %}<a class="btn-like secondary" href="{{ url_for('work.submit', wid=w.id) }}">{{ icon('submit') }}Ajukan review</a>{% endif %}
+      {% if can('edit') and (can('manage') or owner) %}<a class="btn-like secondary" href="{{ url_for('work.disposisi', wid=w.id) }}">{{ icon('mail') }}Disposisi</a>{% endif %}
+      {% if can_edit %}<a class="btn-like secondary" href="{{ url_for('work.form', wid=w.id) }}">{{ icon('edit') }}Ubah</a>{% endif %}
+    </div>
+  </div>
+  <div class="wd-grid">
+    <div><small>Pemegang (PIC)</small>{{ w.pic|avatar }}</div>
+    <div><small>Pelaksana</small>{{ (w.pelaksana or w.pic)|avatar }}</div>
+    <div><small>Pemberi tugas</small>{{ w.pemberi_tugas|avatar }}</div>
+    <div><small>Tenggat</small>{{ w.deadline|deadline(w.status in ('Selesai','Ditahan')) }}{% if w.deadline_awal %}<small class="muted">awal {{ w.deadline_awal|fmtdate }}{% if w.hold_days %}, total ditahan {{ w.hold_days }} hari{% endif %}</small>{% endif %}</div>
+    <div><small>Progres</small>{{ prog(w.progress, w.status == 'Selesai') }}</div>
+    <div><small>Dokumen</small>{{ w.drive_url|link('Buka dokumen') }}</div>
+    {% if w.assignees %}<div><small>Anggota tim</small><span class="team">{% for a in w.assignees.split(',') if a %}{{ a|avatar(show_name=False) }}{% endfor %}</span></div>{% endif %}
+    {% if w.radar_ref %}<div><small>Ref. RADAR</small>{{ w.radar_ref }}</div>{% endif %}
+  </div>
+  {% if w.notes %}<div class="wd-notes">{{ w.notes|nl2br }}</div>{% endif %}
+</div>
+
+{% if w.status == 'Ditahan' %}
+{% set lama = -(days_to(w.hold_since) or 0) %}
+<div class="panel hold-banner" id="lanjutkan">
+  <div><b>Pekerjaan ditahan sejak {{ w.hold_since|fmtdate }}</b> ({{ lama }} hari). Hitungan terlambat berhenti selama ditahan.
+    <div class="flow-note">{{ w.hold_reason }}</div>
+    {% if w.deadline %}<p class="help">Saat dilanjutkan hari ini, tenggat {{ w.deadline|fmtdate }} digeser {{ lama }} hari menjadi {{ (w.deadline|string)|adddays(lama)|fmtdate }}.</p>{% endif %}</div>
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('work.resume', wid=w.id) }}" class="hold-form">{{ csrf() }}
+    <label>Catatan (opsional)<input name="catatan" maxlength="300" placeholder="Misalnya: data dari unit sudah diterima"></label>
+    <button class="primary">Lanjutkan pekerjaan</button></form>
+  {% endif %}
+</div>
+{% elif can_edit and w.status in SUB %}
+<details class="panel hold-box" id="tahan"><summary>{{ icon('hist') }}Tahan pekerjaan ini</summary>
+  {% set sisa = days_to(w.deadline) if w.deadline else none %}
+  <p class="muted">Selama ditahan, hitungan terlambat berhenti. Saat dilanjutkan, tenggat otomatis digeser sebanyak hari penahanan{% if sisa is not none %}{{ ', jadi pekerjaan tetap terlambat %d hari seperti hari ini'|format(-sisa) if sisa < 0 else ', jadi sisa waktunya tetap %d hari seperti hari ini'|format(sisa) }}{% endif %}.</p>
+  <form method="post" action="{{ url_for('work.hold', wid=w.id) }}" class="hold-form">{{ csrf() }}
+    <label>Alasan ditahan <span class="req">*</span><textarea name="alasan" rows="2" minlength="5" maxlength="500" required placeholder="Misalnya: menunggu data dari unit, menunggu keputusan direksi"></textarea></label>
+    <button class="primary">Tahan pekerjaan</button></form>
+</details>
+{% elif w.status == 'Menunggu Review' and can_decide %}
+<p class="help" style="margin:-6px 0 14px">Pekerjaan yang sedang direview tidak bisa ditahan langsung. Kembalikan dulu ke PIC lewat "Kembalikan untuk revisi", lalu PIC dapat menahannya.</p>
+{% endif %}
+
+{% if can_decide %}
+<form class="panel rv-box" id="review" method="post" action="{{ url_for('work.review', wid=w.id) }}">{{ csrf() }}
+  <h2>Keputusan review</h2>
+  <label>Catatan reviewer<textarea name="comment" rows="3" placeholder="Wajib diisi bila meminta revisi. Ikut tercatat di jejak pekerjaan."></textarea></label>
+  <div class="rv-actions">
+    <button class="secondary" name="decision" value="Revisi">Kembalikan untuk revisi</button>
+    {% if others %}<span class="fwd"><select name="to" aria-label="Teruskan ke">{% for o in others %}<option value="{{ o.username }}">{{ o.full_name }}{% if o.jabatan %} - {{ o.jabatan }}{% endif %}</option>{% endfor %}</select><button class="secondary" name="decision" value="Teruskan">Teruskan ke atasan</button></span>{% endif %}
+    <button class="primary" name="decision" value="Disetujui">Setujui &amp; selesaikan</button>
+  </div>
+</form>
+{% endif %}
+
+<div class="grid g2 wd-cols">
+  <section class="panel">
+    {% set done = subs|selectattr('done')|list|length %}
+    <h2>Subtugas <span class="muted">{{ done }}/{{ subs|length }}</span></h2>
+    {% if subs %}<div class="prog wd-subprog"><div class="bar {{ 'green' if done == subs|length }}"><i style="width:{{ (done / subs|length * 100)|round }}%"></i></div></div>{% endif %}
+    <ul class="subs">
+      {% for s in subs %}
+      <li class="{{ 'done' if s.done }}">
+        <form method="post" action="{{ url_for('work.subtask', wid=w.id) }}" class="sub-form">{{ csrf() }}<input type="hidden" name="act" value="toggle"><input type="hidden" name="id" value="{{ s.id }}">
+          <label><input type="checkbox" data-autosubmit{{ ' checked' if s.done }}{{ '' if sub_edit else ' disabled' }}><span>{{ s.title }}</span></label></form>
+        {% if s.done and s.done_by %}<em>{{ s.done_by|uname }}</em>{% endif %}
+        {% if sub_edit %}{{ postbtn(url_for('work.subtask', wid=w.id), '×', 'sub-x', fields={'act': 'delete', 'id': s.id}) }}{% endif %}
+      </li>
+      {% else %}<li class="muted empty-sub">Belum ada subtugas. Pecah pekerjaan menjadi langkah kecil agar progres terhitung otomatis.</li>{% endfor %}
+    </ul>
+    {% if sub_edit %}<form class="sub-add" method="post" action="{{ url_for('work.subtask', wid=w.id) }}">{{ csrf() }}<input type="hidden" name="act" value="add"><input name="title" maxlength="200" placeholder="Tambah subtugas" required><button class="secondary">Tambah</button></form>{% endif %}
+
+    <h2 style="margin-top:22px">Aktivitas</h2>
+    {% if flow %}<ul class="timeline flow mini">
+      {% for a in flow %}{% set cls = {'Disetujui':'ok','Dikembalikan untuk revisi':'rev','Diajukan untuk review':'blue','Diteruskan untuk review':'blue','Ditahan':'hold','Dilanjutkan':'ok'}.get(a.aksi, 'grey') %}
+      <li class="{{ cls }}"><b>{{ a.aksi }}</b> <span class="muted">{{ a.dari|uname }}{% if a.ke and a.ke != a.dari %} &rarr; {{ a.ke|uname }}{% endif %} · {{ a.created_at|timeago }}</span>{% if a.catatan %}<div class="flow-note">{{ a.catatan }}</div>{% endif %}</li>
+      {% endfor %}</ul>
+    {% else %}<p class="muted">Belum ada aktivitas tercatat.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Komentar <span class="muted">{{ cmts|length }}</span></h2>
+    <div class="cmts">
+      {% for c in cmts %}
+      <div class="cmt"><span class="cav" style="background:hsl({{ c.created_by|hue }} 60% 92%);color:hsl({{ c.created_by|hue }} 45% 30%)">{% set pu = users_map().get(c.created_by) %}{% if pu and pu.photo %}<img src="{{ pu.photo }}" alt="">{% else %}{{ (c.created_by|uname)|initials }}{% endif %}</span>
+        <div class="cmt-b"><div class="cmt-h"><b>{{ c.created_by|uname }}</b><span class="muted">{{ c.created_at|timeago }}</span>
+          {% if c.created_by == user.username or can('manage') %}{{ postbtn(url_for('work.comment', wid=w.id), '×', 'sub-x', 'Hapus komentar ini?', {'act': 'delete', 'id': c.id}) }}{% endif %}</div>
+          <p>{{ c.body|mention }}</p></div></div>
+      {% else %}<p class="muted">Belum ada komentar. Ketik @ untuk menyebut anggota tim.</p>{% endfor %}
+    </div>
+    {% if can('edit') %}
+    <form class="cmt-form" method="post" action="{{ url_for('work.comment', wid=w.id) }}">{{ csrf() }}
+      <div class="cmt-wrap"><textarea name="body" rows="2" maxlength="3000" required data-mention placeholder="Tulis komentar. Ketik @ untuk menyebut anggota tim."></textarea><div class="mention-list hidden"></div></div>
+      <button class="primary">Kirim</button></form>
+    <script type="application/json" id="mentionUsers">{{ mention_users|map(attribute='username')|list|tojson }}</script>
+    <script type="application/json" id="mentionNames">{{ mention_users|map(attribute='full_name')|list|tojson }}</script>
+    {% endif %}
+    {% if revs %}<h2 style="margin-top:22px">Catatan review</h2><ul class="timeline">{% for h in revs %}<li class="{{ 'ok' if h.decision == 'Disetujui' else 'rev' }}"><b>{{ h.decision }}</b> oleh {{ h.reviewer|uname }} <span class="muted">{{ h.created_at }}</span>{% if h.comment %}<br>{{ h.comment }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+{% endblock %}

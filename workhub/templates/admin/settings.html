@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf with context %}
+{% block page_title %}Pengaturan<div class="panel"><h2>Penyimpanan file</h2>
+  <div class="drive-st{{ '' if drive.ok else ' bad' }}"><div><b>{{ drive.mode }}</b><br>{{ drive.detail }}</div></div>
+  <p class="muted">Setiap unggahan otomatis masuk ke folder fiturnya: {{ fitur|join(', ') }}. Folder yang diimpor di Kajian Risiko disimpan sebagai subfolder di dalam folder Kajian Risiko. Mode penyimpanan diatur lewat <code>WORKHUB_DRIVE</code> di file .env (lihat README).</p></div>
+{% endblock %}
+{% block content %}
+<form class="panel" method="post">{{ csrf() }}<h2>Pengaturan aplikasi</h2><div class="form-grid">
+  {% for r in rows %}<label class="wide">{{ r.key }}
+    {% if r.key in ('WAJIB_REVIEW', 'PENGINGAT_AKTIF') %}<select name="{{ r.key }}"><option{{ ' selected' if r.value == 'YA' }}>YA</option><option{{ ' selected' if r.value == 'TIDAK' }}>TIDAK</option></select>
+    {% else %}<input name="{{ r.key }}" value="{{ r.value }}">{% endif %}<span class="help">{{ r.keterangan }}</span></label>{% endfor %}
+  </div><div class="modal-actions"><button class="primary">Simpan pengaturan</button></div></form>
+<div class="panel"><h2>Email pengingat harian</h2><p class="muted">Pengingat dikirim oleh perintah <code>flask --app wsgi kirim-pengingat</code>. Jadwalkan sekali sehari (misalnya pukul 07.00) lewat Task Scheduler di Windows atau cron di Linux. Panduan ada di README.</p></div>
+<div class="panel"><h2>Penyimpanan file</h2>
+  <div class="drive-st{{ '' if drive.ok else ' bad' }}"><div><b>{{ drive.mode }}</b><br>{{ drive.detail }}</div></div>
+  <p class="muted">Setiap unggahan otomatis masuk ke folder fiturnya: {{ fitur|join(', ') }}. Folder yang diimpor di Kajian Risiko disimpan sebagai subfolder di dalam folder Kajian Risiko. Mode penyimpanan diatur lewat <code>WORKHUB_DRIVE</code> di file .env (lihat README).</p></div>
+{% endblock %}

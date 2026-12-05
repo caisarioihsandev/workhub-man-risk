@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import postbtn with context %}
+{% set slug = {'kajian':'kajian','rekom':'tindak-lanjut','aoi':'aoi','docs':'dokumen'}[mod] %}
+{% block page_title %}{{ cfg.title }}{% endblock %}
+{% block page_sub %}{% if mod == 'aoi' %}{{ ('Penilaian ' ~ yr ~ ': ' ~ aoi_done ~ ' dari ' ~ rows|length ~ ' AOI selesai') if yr else 'Belum ada AOI' }}{% else %}{{ rows|length }} dari {{ total }} {{ cfg.singular }}{% endif %}{% endblock %}
+{% block actions %}{% if mod == 'kajian' and can('edit') %}<a class="btn-like secondary" href="{{ url_for('records.kajian_unggah') }}">{{ icon('docs') }}Unggah folder / file</a>{% endif %}{% if mod == 'aoi' and can('edit') %}<a class="btn-like secondary" href="{{ url_for('records.aoi_template') }}">{{ icon('docs') }}Unduh template</a><a class="btn-like secondary" href="{{ url_for('records.aoi_impor') }}">{{ icon('send') }}Impor Excel</a>{% endif %}{% if can('edit') %}<a class="btn-like primary" href="{{ url_for('records.form', slug=slug) }}">+ {{ cfg.singular if cfg.singular.isupper() else cfg.singular|capitalize }}</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="summary">
+  <a class="sum {{ 'active' if not st }}" href="?">Semua<b>{{ total }}</b></a>
+  {% for s in statuses if counts.get(s) %}<a class="sum {{ 'active' if st == s }}" href="?st={{ s|urlencode }}">{{ s }}<b>{{ counts[s] }}</b></a>{% endfor %}
+  {% if cfg.due_key %}<a class="sum red {{ 'active' if st == '_late' }}" href="?st=_late">Terlambat<b>{{ late }}</b></a>{% endif %}
+</div>
+<div class="panel flush">
+  <form class="toolbar" method="get"><input type="hidden" name="st" value="{{ st }}">
+    {% if mod == 'aoi' %}<select name="yr" data-autosubmit aria-label="Tahun penilaian">{% for y in years %}<option{{ ' selected' if (y|string) == yr }}>{{ y }}</option>{% endfor %}</select>
+    <select name="gel" data-autosubmit aria-label="Gelombang"><option value="">Semua gelombang</option>{% for g, n in gel_counts.items() if n %}<option value="{{ g }}"{{ ' selected' if gel == g }}>{{ g }} ({{ n }})</option>{% endfor %}</select>{% endif %}
+    <input type="search" name="q" value="{{ qs }}" placeholder="Cari {{ cfg.singular }}..."><button class="secondary">Cari</button>
+    {% if mod == 'aoi' and rows %}<div class="aoi-prog"><div class="bar"><i style="width:{{ (aoi_done / rows|length * 100)|round }}%"></i></div><b>{{ (aoi_done / rows|length * 100)|round|int }}%</b></div>{% endif %}</form>
+  {% if rows %}
+  <div class="tbl-tools"><input type="search" class="tbl-q" data-filter-table="rtable" placeholder="Saring cepat di tabel ini..."></div>
+  <div class="table-wrap"><table id="rtable" data-sortable>
+    <thead><tr>{% for k, l in cfg.cols %}<th class="{{ 'sortable' if k not in ('drive_url','bukti_url') }}"{% if mod == 'aoi' %}{{ {'urutan':' style="width:150px"','aoi':' style="width:26%"','rencana_aksi':' style="width:20%"'}.get(k, '')|safe }}{% elif loop.first %} style="width:34%"{% endif %}>{{ l }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      {% set done = r.status in (cfg.done or []) %}
+      <tr class="{{ 'done' if done }}">
+      {% for k, l in cfg.cols %}
+        {% set v = r[k] %}
+        <td{% if k in ('target_date','next_due','tgl_opini','tgl_terbit','last_done') %} data-sv="{{ v or '9999' }}"{% elif mod == 'aoi' and k == 'urutan' %} data-sv="{{ '%04d'|format(r.urutan or 9999) }}"{% endif %}>
+        {%- if mod == 'aoi' and k == 'urutan' -%}
+          {%- set qn = (r.kuadran or ' ')[:1] -%}
+          {% if r.kuadran or r.urutan %}<span class="aoi-rank">{{ '#' ~ r.urutan if r.urutan }}</span>{% if r.kuadran %}<span class="badge {{ {'1':'red','2':'amber','3':'blue','4':'grey'}.get(qn, 'grey') }}" title="{{ r.kuadran }}"><i></i>{{ r.kuadran[3:].split(' (')[0] }}</span>{% endif %}
+          <small>{{ r.gelombang or '' }}{% if r.skor_prioritas is not none %} · skor {{ r.skor_prioritas|num }}{% endif %}</small>{% else %}<span class="muted">-</span>{% endif %}
+        {%- elif mod == 'aoi' and k == 'aoi' -%}<a class="wlink aoi-text" href="{{ url_for('records.form', slug=slug, rid=r.id) }}">{{ v|truncate(220) }}</a>
+        {%- elif mod == 'aoi' and k == 'dimensi' -%}<b>{{ r.dimensi or '-' }}</b><small>{{ r.parameter or '' }}</small>{% if r.skor_awal is not none %}<small>Skor {{ r.skor_awal|num }}{% if r.skor_target is not none %} &rarr; {{ r.skor_target|num }}{% endif %}</small>{% endif %}
+        {%- elif mod == 'aoi' and k == 'rencana_aksi' -%}{{ r.rencana_aksi or '-' }}{% if r.jenis_tindakan %} <span class="tag">{{ r.jenis_tindakan }}</span>{% endif %}{% if r.bukti_rencana %}<small>Bukti: {{ r.bukti_rencana }}</small>{% endif %}{% if r.catatan %}<small>{{ r.catatan }}</small>{% endif %}
+        {%- elif mod == 'aoi' and k == 'pic' -%}{{ v|avatar }}{% if r.unit_pj %}<small>{{ r.unit_pj }}</small>{% endif %}{% if r.estimasi_minggu %}<small>Estimasi {{ r.estimasi_minggu|int }} minggu</small>{% endif %}
+        {%- elif loop.first -%}
+          <div class="cell-title">{% if mod == 'kajian' %}<a class="wlink" href="{{ url_for('records.kajian_detail', rid=r.id) }}">{{ v }}</a>{% else %}<a class="wlink" href="{{ url_for('records.form', slug=slug, rid=r.id) }}">{{ v|truncate(140) }}</a>{% endif %}
+          {% if mod == 'kajian' and r.nomor %}<small>{{ r.nomor }}{% if r.unit_pemohon %} · {{ r.unit_pemohon }}{% endif %}</small>{% endif %}
+          {% if mod == 'rekom' and r.tindak_lanjut %}<small class="clamp">{{ r.tindak_lanjut }}</small>{% endif %}</div>
+        {%- elif k == 'pic' -%}{{ v|avatar }}
+        {%- elif k in ('status','kesimpulan','status_berlaku') -%}{{ v|badge }}
+        {%- elif k in ('target_date','next_due') -%}{{ v|deadline(done) }}
+        {%- elif k in ('tgl_opini','tgl_terbit','last_done') -%}{{ v|fmtdate }}
+        {%- elif k in ('drive_url','bukti_url') -%}{{ v|link('Buka') }}
+        {%- else -%}{{ v if v not in (none, '') else '-' }}{%- endif -%}
+        </td>
+      {% endfor %}
+      <td><div class="actions">
+        {% set link = r.get('drive_url') or r.get('bukti_url') %}
+        {% if link %}<button type="button" class="btn-sm plain fx-btn" data-berkas="{{ url_for('files.berkas', table=mod, rid=r.id) }}" aria-expanded="false" title="Lihat isi folder/berkas">{{ icon('docs') }}Berkas</button>{% endif %}
+        {% if cfg.review and can('edit') and r.status in ['Draft','Terbuka','Dalam Proses','Revisi'] %}{{ postbtn(url_for('records.submit', slug=slug, rid=r.id), 'Ajukan review', 'btn-sm plain', fields={'next': request.full_path}) }}{% endif %}
+        {% if cfg.review and can('review') and r.status == 'Menunggu Review' %}<a class="btn-sm ok" href="{{ url_for('records.kajian_detail', rid=r.id) if mod == 'kajian' else url_for('records.form', slug=slug, rid=r.id) }}#review">{{ icon('review') }}Review</a>{% endif %}
+        {% if can('edit') %}<a class="btn-sm icon" href="{{ url_for('records.form', slug=slug, rid=r.id) }}" title="Ubah" aria-label="Ubah">{{ icon('edit') }}</a>{% endif %}
+        {% if can('delete') %}{{ postbtn(url_for('records.delete', slug=slug, rid=r.id), 'Hapus', 'btn-sm icon danger', 'Hapus data ini?', ic='del') }}{% endif %}
+      </div></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="empty">{% if mod == 'aoi' and not total and can('edit') %}Belum ada AOI. Tambahkan satu per satu dengan + AOI, atau unduh template lalu masukkan sekaligus lewat Impor Excel.{% else %}Belum ada {{ cfg.singular }} sesuai filter.{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

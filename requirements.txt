@@ -1,2 +1,10 @@
-Flask==3.1.2
-gunicorn==23.0.0
+Flask>=3.0,<4
+python-dotenv>=1.0   # membaca pengaturan dari file .env
+openpyxl>=3.1        # impor data dari Google Sheet (.xlsx)
+PyMySQL[rsa]>=1.1         # bila memakai database MySQL/MariaDB (WORKHUB_DB_URL)
+google-api-python-client>=2.100   # penyimpanan ke Google Drive (opsional)
+google-auth>=2.20
+google-auth-oauthlib>=1.0
+gunicorn>=22; platform_system != "Windows"   # server produksi di cloud (Linux)
+waitress>=3.0; platform_system == "Windows"  # server produksi di PC Windows
+pytest>=8            # hanya untuk uji otomatis
